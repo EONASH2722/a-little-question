@@ -479,3 +479,252 @@ button {
   }
 }
 
+.screen--confirmation {
+  overflow-y: auto;
+}
+
+.wizard-card {
+  width: min(560px, 100%);
+  max-height: calc(100svh - 52px);
+  overflow-y: auto;
+}
+
+.wizard-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.step-count {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+}
+
+.wizard-prompt {
+  margin: 11px 0 24px;
+}
+
+.wizard-step {
+  display: grid;
+  gap: 10px;
+}
+
+.wizard-step label {
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: 0.02em;
+}
+
+.wizard-step input {
+  width: 100%;
+  min-height: 54px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--white);
+  color-scheme: dark;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.wizard-step input::placeholder {
+  color: rgba(255, 255, 255, 0.38);
+}
+
+.wizard-step input:focus {
+  border-color: rgba(255, 118, 201, 0.76);
+  background: rgba(255, 61, 174, 0.07);
+  box-shadow: 0 0 0 3px rgba(255, 61, 174, 0.12);
+}
+
+.wizard-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.wizard-back,
+.wizard-next,
+.wizard-send {
+  min-width: 116px;
+  padding: 0 18px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--white);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wizard-next,
+.wizard-send {
+  border-color: rgba(255, 255, 255, 0.84);
+  background: var(--white);
+  color: #080608;
+}
+
+.wizard-back:hover,
+.wizard-next:hover,
+.wizard-send:hover,
+.instagram-button:hover {
+  transform: translateY(-2px);
+}
+
+.wizard-send:disabled {
+  cursor: wait;
+  opacity: 0.65;
+  transform: none;
+}
+
+.form-message {
+  min-height: 18px;
+  margin: 12px 0 0;
+  color: #ff8ecb;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.form-message:empty {
+  min-height: 0;
+  margin-top: 0;
+}
+
+.fallback-dm {
+  display: inline-block;
+  margin-top: 8px;
+  color: #ff9bd3;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.privacy-note {
+  margin: 18px 0 0;
+  color: rgba(255, 255, 255, 0.44);
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.honey-field {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sent-state {
+  text-align: center;
+}
+
+.sent-heading {
+  margin-top: 21px;
+  font-size: clamp(2.2rem, 7vw, 3.5rem);
+}
+
+.sent-copy {
+  margin: 13px 0 0;
+}
+
+.big-yes-button {
+  min-height: 54px;
+  border-color: rgba(255, 118, 201, 0.88);
+  background: linear-gradient(135deg, #ff5bb9, #ffc0e4);
+  color: #220318;
+  box-shadow: 0 0 34px rgba(255, 61, 174, 0.22);
+}
+
+.small-note {
+  margin: 22px 0 0;
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.heart-wave {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-auto-rows: minmax(55px, 1fr);
+  align-items: center;
+  justify-items: center;
+  overflow: hidden;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.94);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+.heart-wave.is-active {
+  opacity: 1;
+}
+
+.heart-wave__emoji {
+  display: block;
+  color: white;
+  font-size: clamp(27px, 6vw, 58px);
+  line-height: 1;
+  filter: drop-shadow(0 0 16px rgba(255, 79, 177, 0.65));
+  opacity: 0;
+  transform: translateY(45px) scale(0.45) rotate(-14deg);
+}
+
+.heart-wave.is-active .heart-wave__emoji {
+  animation: heart-wave-rise 1450ms cubic-bezier(0.18, 0.72, 0.18, 1) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+@keyframes heart-wave-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(45px) scale(0.45) rotate(-14deg);
+  }
+
+  24% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.15) rotate(4deg);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-24px) scale(1) rotate(-3deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-125vh) scale(0.62) rotate(12deg);
+  }
+}
+
+@media (max-width: 520px) {
+  .wizard-card {
+    max-height: calc(100svh - 32px);
+    padding-top: 34px;
+    padding-bottom: 28px;
+  }
+
+  .wizard-actions .button {
+    min-width: 108px;
+    padding-right: 14px;
+    padding-left: 14px;
+    font-size: 9px;
+  }
+
+  .privacy-note {
+    margin-top: 14px;
+  }
+}
+
