@@ -174,6 +174,8 @@
     const pointerDistance = compact ? 112 : 158;
 
     context.lineWidth = 0.72;
+    context.shadowColor = "rgba(255, 72, 154, 0.72)";
+    context.shadowBlur = 8;
     for (let i = 0; i < nodes.length; i += 1) {
       const first = nodes[i];
       for (let j = i + 1; j < nodes.length; j += 1) {
@@ -195,7 +197,7 @@
         context.moveTo(first.x, first.y);
         context.lineTo(second.x, second.y);
         context.strokeStyle =
-          "rgba(255, 255, 255, " + Math.min(opacity, 0.42).toFixed(3) + ")";
+          "rgba(255, 111, 178, " + Math.min(opacity, 0.46).toFixed(3) + ")";
         context.stroke();
       }
     }
@@ -210,9 +212,12 @@
 
       context.beginPath();
       context.arc(node.x, node.y, radius, 0, Math.PI * 2);
-      context.fillStyle = "rgba(255, 255, 255, " + opacity.toFixed(3) + ")";
+      context.fillStyle = "rgba(255, 138, 196, " + opacity.toFixed(3) + ")";
       context.fill();
     }
+
+    context.shadowBlur = 0;
+    context.shadowColor = "transparent";
   }
 
   function drawFrame(time, shouldMove) {
