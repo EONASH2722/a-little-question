@@ -244,10 +244,10 @@
         context.moveTo(edge.first.x, edge.first.y);
         context.lineTo(edge.second.x, edge.second.y);
       }
-      context.lineWidth = compact ? 1.5 : 1.6;
-      context.strokeStyle = "rgba(255, 61, 174, 0.14)";
-      context.shadowColor = "rgba(255, 61, 174, 0.72)";
-      context.shadowBlur = 6;
+      context.lineWidth = compact ? 1.05 : 1.2;
+      context.strokeStyle = "rgba(255, 61, 174, 0.3)";
+      context.shadowColor = "rgba(255, 61, 174, 0.95)";
+      context.shadowBlur = 10;
       context.stroke();
       context.shadowBlur = 0;
       context.shadowColor = "transparent";
