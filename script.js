@@ -1,0 +1,556 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("galaxy");
+  const context = canvas.getContext("2d", { alpha: false });
+  const questionScreen = document.getElementById("question-screen");
+  const confirmationScreen = document.getElementById("confirmation-screen");
+  const answerStage = document.getElementById("answer-stage");
+  const yesButton = document.getElementById("yes-button");
+  const noButton = document.getElementById("no-button");
+  const confirmationHeading = document.getElementById("confirmation-heading");
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  let width = 0;
+  let height = 0;
+  let pixelRatio = 1;
+  let stars = [];
+  let nodes = [];
+  let animationFrame = 0;
+  let lastFrameTime = 0;
+  let successStarted = false;
+  let lastEvadeTime = 0;
+  let touchAttemptLocked = false;
+  let touchAttemptTimer = 0;
+
+  const pointer = {
+    x: -1000,
+    y: -1000,
+    active: false,
+    type: "mouse",
+  };
+
+  const randomBetween = (min, max) => min + Math.random() * (max - min);
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function createStar() {
+    const angle = randomBetween(0, Math.PI * 2);
+    const speed = randomBetween(0.018, 0.11);
+    return {
+      x: randomBetween(0, width),
+      y: randomBetween(0, height),
+      radius: randomBetween(0.32, 1.12),
+      opacity: randomBetween(0.16, 0.62),
+      phase: randomBetween(0, Math.PI * 2),
+      twinkleSpeed: randomBetween(0.45, 1.2),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+    };
+  }
+
+  function createNode() {
+    const angle = randomBetween(0, Math.PI * 2);
+    const speed = randomBetween(0.035, 0.14);
+    return {
+      x: randomBetween(0, width),
+      y: randomBetween(0, height),
+      radius: randomBetween(0.55, 1.3),
+      opacity: randomBetween(0.38, 0.7),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+    };
+  }
+
+  function populateParticles() {
+    const area = width * height;
+    const compact = Math.min(width, height) < 700;
+    const starCount = Math.round(
+      clamp(area * (compact ? 0.00023 : 0.00018), compact ? 76 : 150, compact ? 150 : 360),
+    );
+    const nodeCount = Math.round(
+      clamp(area * (compact ? 0.000105 : 0.00009), compact ? 42 : 68, compact ? 76 : 210),
+    );
+
+    stars = Array.from({ length: starCount }, createStar);
+    nodes = Array.from({ length: nodeCount }, createNode);
+  }
+
+  function resizeCanvas() {
+    const bounds = canvas.getBoundingClientRect();
+    width = Math.max(1, bounds.width);
+    height = Math.max(1, bounds.height);
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+    populateParticles();
+    keepNoButtonInsideViewport();
+    drawFrame(performance.now(), false);
+  }
+
+  function keepNoButtonInsideViewport() {
+    if (!noButton || noButton.hidden || noButton.dataset.hasMoved !== "true") return;
+    if (!noButton.classList.contains("is-roaming")) return;
+
+    const margin = 12;
+    const maxX = Math.max(margin, window.innerWidth - noButton.offsetWidth - margin);
+    const maxY = Math.max(margin, window.innerHeight - noButton.offsetHeight - margin);
+    const currentX = Number.parseFloat(noButton.style.left);
+    const currentY = Number.parseFloat(noButton.style.top);
+    noButton.style.left = clamp(Number.isFinite(currentX) ? currentX : margin, margin, maxX) + "px";
+    noButton.style.top = clamp(Number.isFinite(currentY) ? currentY : margin, margin, maxY) + "px";
+
+    const noRect = noButton.getBoundingClientRect();
+    const yesRect = yesButton.getBoundingClientRect();
+    if (
+      noRect.left < yesRect.right + 14 &&
+      noRect.right > yesRect.left - 14 &&
+      noRect.top < yesRect.bottom + 14 &&
+      noRect.bottom > yesRect.top - 14
+    ) {
+      relocateNoButton();
+    }
+  }
+
+  function updatePointerPosition(event) {
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    pointer.type = event.pointerType || "mouse";
+  }
+
+  function moveParticles(delta) {
+    const influenceRadius = Math.min(155, Math.max(105, width * 0.12));
+
+    for (const star of stars) {
+      star.x += star.vx * delta;
+      star.y += star.vy * delta;
+      if (star.x < -2) star.x = width + 2;
+      if (star.x > width + 2) star.x = -2;
+      if (star.y < -2) star.y = height + 2;
+      if (star.y > height + 2) star.y = -2;
+    }
+
+    for (const node of nodes) {
+      node.x += node.vx * delta;
+      node.y += node.vy * delta;
+
+      if (pointer.active && !prefersReducedMotion.matches) {
+        const dx = pointer.x - node.x;
+        const dy = pointer.y - node.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance < influenceRadius && distance > 0.01) {
+          const influence = 1 - distance / influenceRadius;
+          node.x += dx * influence * 0.0045 * delta;
+          node.y += dy * influence * 0.0045 * delta;
+        }
+      }
+
+      if (node.x < 0 || node.x > width) node.vx *= -1;
+      if (node.y < 0 || node.y > height) node.vy *= -1;
+      node.x = clamp(node.x, 0, width);
+      node.y = clamp(node.y, 0, height);
+    }
+  }
+
+  function drawStars(time) {
+    for (const star of stars) {
+      const twinkle = prefersReducedMotion.matches
+        ? 0
+        : Math.sin(time * 0.001 * star.twinkleSpeed + star.phase) * 0.13;
+      const opacity = clamp(star.opacity + twinkle, 0.1, 0.76);
+
+      context.beginPath();
+      context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+      context.fillStyle = "rgba(255, 255, 255, " + opacity.toFixed(3) + ")";
+      context.fill();
+    }
+  }
+
+  function drawNetwork() {
+    const compact = Math.min(width, height) < 700;
+    const connectionDistance = compact ? 112 : 156;
+    const pointerDistance = compact ? 112 : 158;
+
+    context.lineWidth = 0.72;
+    for (let i = 0; i < nodes.length; i += 1) {
+      const first = nodes[i];
+      for (let j = i + 1; j < nodes.length; j += 1) {
+        const second = nodes[j];
+        const dx = first.x - second.x;
+        const dy = first.y - second.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance >= connectionDistance) continue;
+
+        let opacity = 0.05 + (1 - distance / connectionDistance) * 0.21;
+        if (pointer.active) {
+          const centerX = (first.x + second.x) * 0.5;
+          const centerY = (first.y + second.y) * 0.5;
+          const cursorDistance = Math.hypot(pointer.x - centerX, pointer.y - centerY);
+          opacity += Math.max(0, 1 - cursorDistance / pointerDistance) * 0.17;
+        }
+
+        context.beginPath();
+        context.moveTo(first.x, first.y);
+        context.lineTo(second.x, second.y);
+        context.strokeStyle =
+          "rgba(255, 255, 255, " + Math.min(opacity, 0.42).toFixed(3) + ")";
+        context.stroke();
+      }
+    }
+
+    for (const node of nodes) {
+      const cursorDistance = pointer.active
+        ? Math.hypot(pointer.x - node.x, pointer.y - node.y)
+        : Infinity;
+      const proximity = Math.max(0, 1 - cursorDistance / pointerDistance);
+      const radius = node.radius + proximity * 0.65;
+      const opacity = Math.min(0.92, node.opacity + proximity * 0.22);
+
+      context.beginPath();
+      context.arc(node.x, node.y, radius, 0, Math.PI * 2);
+      context.fillStyle = "rgba(255, 255, 255, " + opacity.toFixed(3) + ")";
+      context.fill();
+    }
+  }
+
+  function drawFrame(time, shouldMove) {
+    if (!context) return;
+
+    if (shouldMove && !prefersReducedMotion.matches) {
+      const elapsed = lastFrameTime ? (time - lastFrameTime) / 16.667 : 1;
+      moveParticles(clamp(elapsed, 0.25, 2));
+    }
+    lastFrameTime = time;
+
+    context.fillStyle = "#000000";
+    context.fillRect(0, 0, width, height);
+    drawStars(time);
+    drawNetwork();
+  }
+
+  function animate(time) {
+    if (document.hidden || prefersReducedMotion.matches) {
+      animationFrame = 0;
+      drawFrame(time, false);
+      return;
+    }
+    drawFrame(time, true);
+    animationFrame = window.requestAnimationFrame(animate);
+  }
+
+  function startAnimation() {
+    if (animationFrame || document.hidden || prefersReducedMotion.matches) {
+      drawFrame(performance.now(), false);
+      return;
+    }
+    lastFrameTime = 0;
+    animationFrame = window.requestAnimationFrame(animate);
+  }
+
+  function stopAnimation() {
+    if (!animationFrame) return;
+    window.cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
+  }
+
+  function syncMotionPreference() {
+    if (prefersReducedMotion.matches) {
+      stopAnimation();
+      drawFrame(performance.now(), false);
+    } else {
+      startAnimation();
+    }
+  }
+
+  // The canvas background uses small, independent star and network particle layers.
+  // A capped device-pixel ratio keeps the same crisp drawing affordable on phones.
+  if (context) {
+    window.addEventListener("resize", resizeCanvas, { passive: true });
+    window.addEventListener("orientationchange", resizeCanvas, { passive: true });
+
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        updatePointerPosition(event);
+        pointer.active =
+          event.pointerType === "mouse" || event.pointerType === "pen" || event.buttons > 0;
+        if (
+          event.pointerType === "mouse" &&
+          !successStarted &&
+          performance.now() - lastEvadeTime > 180 &&
+          pointNearNoButton(event.clientX, event.clientY, 94)
+        ) {
+          relocateNoButton();
+        }
+        if (prefersReducedMotion.matches) drawFrame(performance.now(), false);
+      },
+      { passive: true },
+    );
+
+    window.addEventListener(
+      "pointerdown",
+      (event) => {
+        updatePointerPosition(event);
+        pointer.active = true;
+        if (prefersReducedMotion.matches) drawFrame(performance.now(), false);
+      },
+      { passive: true },
+    );
+
+    window.addEventListener(
+      "pointerup",
+      (event) => {
+        if (event.pointerType !== "mouse" && event.pointerType !== "pen") {
+          pointer.active = false;
+        }
+        if (prefersReducedMotion.matches) drawFrame(performance.now(), false);
+      },
+      { passive: true },
+    );
+
+    window.addEventListener(
+      "pointercancel",
+      () => {
+        pointer.active = false;
+        if (prefersReducedMotion.matches) drawFrame(performance.now(), false);
+      },
+      { passive: true },
+    );
+
+    window.addEventListener(
+      "pointerout",
+      (event) => {
+        if (event.pointerType === "mouse" && event.relatedTarget === null) {
+          pointer.active = false;
+          if (prefersReducedMotion.matches) drawFrame(performance.now(), false);
+        }
+      },
+      { passive: true },
+    );
+
+    window.addEventListener(
+      "blur",
+      () => {
+        pointer.active = false;
+        if (prefersReducedMotion.matches) drawFrame(performance.now(), false);
+      },
+      { passive: true },
+    );
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopAnimation();
+      } else {
+        startAnimation();
+      }
+    });
+
+    if (typeof prefersReducedMotion.addEventListener === "function") {
+      prefersReducedMotion.addEventListener("change", syncMotionPreference);
+    } else {
+      prefersReducedMotion.addListener(syncMotionPreference);
+    }
+
+    resizeCanvas();
+    startAnimation();
+  }
+
+  function buttonCenter(button) {
+    const rect = button.getBoundingClientRect();
+    return {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+  }
+
+  // Move NO into the viewport layer, then pick a distant point clear of YES and the cursor.
+  function relocateNoButton() {
+    if (successStarted) return;
+
+    const firstEscape = !noButton.classList.contains("is-roaming");
+    if (firstEscape) {
+      const startingRect = noButton.getBoundingClientRect();
+      document.body.appendChild(noButton);
+      noButton.classList.add("is-roaming");
+      noButton.style.left = startingRect.left + "px";
+      noButton.style.top = startingRect.top + "px";
+    }
+
+    const buttonWidth = noButton.offsetWidth;
+    const buttonHeight = noButton.offsetHeight;
+    const margin = 12;
+    const minX = margin;
+    const minY = margin;
+    const maxX = Math.max(minX, window.innerWidth - buttonWidth - margin);
+    const maxY = Math.max(minY, window.innerHeight - buttonHeight - margin);
+    const oldRect = noButton.getBoundingClientRect();
+    const cardRect = questionScreen.querySelector(".glass-card").getBoundingClientRect();
+    const yesRect = buttonCenter(yesButton);
+    const safeGap = 18;
+    const cursorActive = pointer.active;
+    const cursorDistance = Math.max(135, Math.min(220, window.innerWidth * 0.24));
+    const minTravel = Math.max(92, Math.min(250, window.innerWidth * 0.18));
+    const candidates = [];
+    const attempts = 240;
+
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      const x = randomBetween(minX, maxX);
+      const y = randomBetween(minY, maxY);
+      const overlapsYes =
+        x < yesRect.left + yesRect.width + safeGap &&
+        x + buttonWidth > yesRect.left - safeGap &&
+        y < yesRect.top + yesRect.height + safeGap &&
+        y + buttonHeight > yesRect.top - safeGap;
+      const movedEnough = Math.hypot(x - oldRect.left, y - oldRect.top) > minTravel;
+      const awayFromCursor =
+        !cursorActive ||
+        Math.hypot(x + buttonWidth / 2 - pointer.x, y + buttonHeight / 2 - pointer.y) >
+          cursorDistance;
+      const outsideCard =
+        x + buttonWidth < cardRect.left ||
+        x > cardRect.right ||
+        y + buttonHeight < cardRect.top ||
+        y > cardRect.bottom;
+
+      if (
+        !overlapsYes &&
+        movedEnough &&
+        awayFromCursor &&
+        (!firstEscape || outsideCard)
+      ) {
+        candidates.push({ x, y });
+      }
+    }
+
+    if (candidates.length) {
+      const next = candidates[Math.floor(Math.random() * candidates.length)];
+      noButton.style.left = next.x.toFixed(1) + "px";
+      noButton.style.top = next.y.toFixed(1) + "px";
+    } else {
+      const fallbackPoints = [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: minX, y: maxY },
+        { x: maxX, y: maxY },
+        { x: clamp(window.innerWidth / 2 - buttonWidth / 2, minX, maxX), y: minY },
+        { x: clamp(window.innerWidth / 2 - buttonWidth / 2, minX, maxX), y: maxY },
+      ];
+      const safePoint = fallbackPoints
+        .filter((point) => {
+        const overlapsYes =
+            point.x < yesRect.left + yesRect.width + safeGap &&
+            point.x + buttonWidth > yesRect.left - safeGap &&
+            point.y < yesRect.top + yesRect.height + safeGap &&
+            point.y + buttonHeight > yesRect.top - safeGap;
+          const outsideCard =
+            point.x + buttonWidth < cardRect.left ||
+            point.x > cardRect.right ||
+            point.y + buttonHeight < cardRect.top ||
+            point.y > cardRect.bottom;
+          return !overlapsYes && (!firstEscape || outsideCard);
+        })
+        .sort((first, second) => {
+          const firstDistance = Math.hypot(first.x - oldRect.left, first.y - oldRect.top);
+          const secondDistance = Math.hypot(second.x - oldRect.left, second.y - oldRect.top);
+          return secondDistance - firstDistance;
+        })[0];
+      if (safePoint) {
+        noButton.style.left = safePoint.x + "px";
+        noButton.style.top = safePoint.y + "px";
+      }
+    }
+
+    noButton.dataset.hasMoved = "true";
+    lastEvadeTime = performance.now();
+  }
+
+  function pointNearNoButton(clientX, clientY, threshold) {
+    const rect = noButton.getBoundingClientRect();
+    const closestX = clamp(clientX, rect.left, rect.right);
+    const closestY = clamp(clientY, rect.top, rect.bottom);
+    return Math.hypot(clientX - closestX, clientY - closestY) < threshold;
+  }
+
+  // Recheck between pointer events so NO can escape if the pointer stays still near it.
+  window.setInterval(() => {
+    if (
+      !successStarted &&
+      !questionScreen.hidden &&
+      pointer.type === "mouse" &&
+      pointer.active &&
+      performance.now() - lastEvadeTime > 420 &&
+      pointNearNoButton(pointer.x, pointer.y, 96)
+    ) {
+      relocateNoButton();
+    }
+  }, 140);
+
+  function registerTouchAttempt(event) {
+    if (event.cancelable) event.preventDefault();
+    event.stopPropagation();
+    if (touchAttemptLocked || successStarted) return;
+
+    touchAttemptLocked = true;
+    relocateNoButton();
+    window.clearTimeout(touchAttemptTimer);
+    touchAttemptTimer = window.setTimeout(() => {
+      touchAttemptLocked = false;
+    }, 520);
+  }
+
+  // Touch attempts move NO on contact and cancel the synthetic click that follows a tap.
+  noButton.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch" || event.pointerType === "pen") {
+      registerTouchAttempt(event);
+    }
+  });
+  noButton.addEventListener("touchstart", registerTouchAttempt, { passive: false });
+  noButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (touchAttemptLocked) {
+      touchAttemptLocked = false;
+      window.clearTimeout(touchAttemptTimer);
+      return;
+    }
+    if (performance.now() - lastEvadeTime > 120) relocateNoButton();
+  });
+
+  noButton.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (performance.now() - lastEvadeTime > 120) relocateNoButton();
+    }
+  });
+
+  function acceptInvitation() {
+    if (successStarted) return;
+    successStarted = true;
+
+    // Lock the first screen before its fade-out so the transition cannot be triggered twice.
+    questionScreen.classList.add("is-leaving");
+    questionScreen.setAttribute("aria-hidden", "true");
+    yesButton.disabled = true;
+    noButton.disabled = true;
+    noButton.hidden = true;
+
+    window.setTimeout(() => {
+      questionScreen.hidden = true;
+      questionScreen.inert = true;
+      confirmationScreen.hidden = false;
+      confirmationScreen.inert = false;
+      confirmationScreen.setAttribute("aria-hidden", "false");
+
+      window.requestAnimationFrame(() => {
+        confirmationScreen.classList.add("is-active");
+        confirmationHeading.focus({ preventScroll: true });
+      });
+    }, 410);
+  }
+
+  yesButton.addEventListener("click", acceptInvitation);
+})();
