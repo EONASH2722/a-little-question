@@ -9,6 +9,22 @@
   const yesButton = document.getElementById("yes-button");
   const noButton = document.getElementById("no-button");
   const confirmationHeading = document.getElementById("confirmation-heading");
+  const heartWave = document.getElementById("heart-wave");
+  const planForm = document.getElementById("plan-form");
+  const wizardPanel = document.getElementById("wizard-panel");
+  const sentState = document.getElementById("sent-state");
+  const sentHeading = document.getElementById("sent-heading");
+  const placeInput = document.getElementById("place-input");
+  const dateInput = document.getElementById("date-input");
+  const timeInput = document.getElementById("time-input");
+  const stepCount = document.getElementById("step-count");
+  const wizardPrompt = document.getElementById("wizard-prompt");
+  const formMessage = document.getElementById("form-message");
+  const backButton = document.getElementById("back-button");
+  const nextButton = document.getElementById("next-button");
+  const sendButton = document.getElementById("send-button");
+  const fallbackDm = document.getElementById("fallback-dm");
+  const wizardSteps = Array.from(document.querySelectorAll(".wizard-step"));
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   let width = 0;
@@ -19,6 +35,7 @@
   let animationFrame = 0;
   let lastFrameTime = 0;
   let successStarted = false;
+  let currentWizardStep = 1;
   let lastEvadeTime = 0;
   let touchAttemptLocked = false;
   let touchAttemptTimer = 0;
@@ -611,6 +628,143 @@
     }
   });
 
+  function todayAsISODate() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function showWizardStep(step, shouldFocus = true) {
+    currentWizardStep = clamp(step, 1, 3);
+    for (const item of wizardSteps) {
+      item.hidden = Number(item.dataset.step) !== currentWizardStep;
+    }
+    stepCount.textContent = `STEP ${currentWizardStep} OF 3`;
+    wizardPrompt.textContent = [
+      "First, tell me where you'd like to go.",
+      "Lovely. Which day works for you?",
+      "And what time should we meet?",
+    ][currentWizardStep - 1];
+    backButton.hidden = currentWizardStep === 1;
+    nextButton.hidden = currentWizardStep === 3;
+    sendButton.hidden = currentWizardStep !== 3;
+    formMessage.textContent = "";
+    fallbackDm.hidden = true;
+    if (shouldFocus) {
+      const currentInput = wizardSteps.find((item) => !item.hidden)?.querySelector("input");
+      currentInput?.focus({ preventScroll: true });
+    }
+  }
+
+  function validateCurrentStep() {
+    if (currentWizardStep === 1 && !placeInput.value.trim()) {
+      formMessage.textContent = "Add a place or idea first.";
+      placeInput.focus({ preventScroll: true });
+      return false;
+    }
+    if (currentWizardStep === 2) {
+      if (!dateInput.value) {
+        formMessage.textContent = "Choose a date so I know when to save the evening.";
+        dateInput.focus({ preventScroll: true });
+        return false;
+      }
+      if (dateInput.value < dateInput.min) {
+        formMessage.textContent = "Pick today or a day in the future.";
+        dateInput.focus({ preventScroll: true });
+        return false;
+      }
+    }
+    if (currentWizardStep === 3 && !timeInput.value) {
+      formMessage.textContent = "Pick a time that works for you.";
+      timeInput.focus({ preventScroll: true });
+      return false;
+    }
+    formMessage.textContent = "";
+    return true;
+  }
+
+  function startHeartWave() {
+    if (prefersReducedMotion.matches) return;
+    const emojis = ["❤️", "💘", "🥰", "🥹", "❤️‍🩹"];
+    const columns = Math.max(1, Math.ceil(window.innerWidth / 88));
+    const rows = Math.max(1, Math.ceil(window.innerHeight / 70));
+    const total = Math.min(columns * rows, 220);
+    heartWave.replaceChildren();
+    for (let index = 0; index < total; index += 1) {
+      const item = document.createElement("span");
+      const column = index % columns;
+      const row = Math.floor(index / columns);
+      item.className = "heart-wave__emoji";
+      item.textContent = emojis[index % emojis.length];
+      item.style.setProperty("--delay", `${(column + row) * 18}ms`);
+      heartWave.append(item);
+    }
+    heartWave.hidden = false;
+    window.requestAnimationFrame(() => heartWave.classList.add("is-active"));
+    window.setTimeout(() => {
+      heartWave.classList.remove("is-active");
+      window.setTimeout(() => {
+        heartWave.hidden = true;
+        heartWave.replaceChildren();
+      }, 220);
+    }, 2100);
+  }
+
+  async function sendDatePlan(event) {
+    event.preventDefault();
+    if (currentWizardStep !== 3 || !validateCurrentStep()) return;
+
+    const apiBase = (window.INVITATION_API_URL || "").replace(/\/+$/, "");
+    if (!apiBase) {
+      formMessage.textContent = "The email service isn't connected yet. You can DM me instead.";
+      fallbackDm.hidden = false;
+      return;
+    }
+
+    sendButton.disabled = true;
+    sendButton.textContent = "SENDING…";
+    formMessage.textContent = "Sending your plan to my inbox…";
+    fallbackDm.hidden = true;
+    try {
+      const response = await fetch(`${apiBase}/api/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          place: placeInput.value.trim(),
+          date: dateInput.value,
+          time: timeInput.value,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "local time",
+          website: planForm.elements.website.value,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "The email could not be sent.");
+
+      wizardPanel.hidden = true;
+      sentState.hidden = false;
+      sentHeading.focus({ preventScroll: true });
+    } catch (error) {
+      formMessage.textContent =
+        error.message === "Failed to fetch"
+          ? "I couldn't reach the email service. Please try again or DM me instead."
+          : error.message || "I couldn't send that just now. Please try again or DM me instead.";
+      fallbackDm.hidden = false;
+    } finally {
+      sendButton.disabled = false;
+      sendButton.textContent = "SEND MY PLAN 💌";
+    }
+  }
+
+  dateInput.min = todayAsISODate();
+  showWizardStep(1, false);
+  nextButton.addEventListener("click", () => {
+    if (validateCurrentStep()) showWizardStep(currentWizardStep + 1);
+  });
+  backButton.addEventListener("click", () => showWizardStep(currentWizardStep - 1));
+  planForm.addEventListener("submit", sendDatePlan);
+
   function acceptInvitation() {
     if (successStarted) return;
     successStarted = true;
@@ -621,6 +775,7 @@
     yesButton.disabled = true;
     noButton.disabled = true;
     noButton.hidden = true;
+    startHeartWave();
 
     window.setTimeout(() => {
       questionScreen.hidden = true;
