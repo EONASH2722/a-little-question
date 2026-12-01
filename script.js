@@ -84,8 +84,12 @@
     const compact = Math.min(width, height) < 700;
     pixelRatio = Math.min(window.devicePixelRatio || 1, compact ? 1.35 : 1.65);
 
-    canvas.width = Math.round(width * pixelRatio);
-    canvas.height = Math.round(height * pixelRatio);
+    const canvasWidth = Math.round(width * pixelRatio);
+    const canvasHeight = Math.round(height * pixelRatio);
+    if (canvas.width !== canvasWidth || canvas.height !== canvasHeight) {
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
+    }
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
     if (stars.length && nodes.length && previousWidth > 0 && previousHeight > 0) {
