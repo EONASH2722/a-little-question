@@ -174,8 +174,8 @@
     const pointerDistance = compact ? 112 : 158;
 
     context.lineWidth = 0.72;
-    context.shadowColor = "rgba(255, 72, 154, 0.72)";
-    context.shadowBlur = 8;
+    context.shadowColor = "rgba(255, 61, 174, 0.95)";
+    context.shadowBlur = 12;
     for (let i = 0; i < nodes.length; i += 1) {
       const first = nodes[i];
       for (let j = i + 1; j < nodes.length; j += 1) {
@@ -185,19 +185,19 @@
         const distance = Math.hypot(dx, dy);
         if (distance >= connectionDistance) continue;
 
-        let opacity = 0.05 + (1 - distance / connectionDistance) * 0.21;
+        let opacity = 0.12 + (1 - distance / connectionDistance) * 0.34;
         if (pointer.active) {
           const centerX = (first.x + second.x) * 0.5;
           const centerY = (first.y + second.y) * 0.5;
           const cursorDistance = Math.hypot(pointer.x - centerX, pointer.y - centerY);
-          opacity += Math.max(0, 1 - cursorDistance / pointerDistance) * 0.17;
+          opacity += Math.max(0, 1 - cursorDistance / pointerDistance) * 0.2;
         }
 
         context.beginPath();
         context.moveTo(first.x, first.y);
         context.lineTo(second.x, second.y);
         context.strokeStyle =
-          "rgba(255, 111, 178, " + Math.min(opacity, 0.46).toFixed(3) + ")";
+          "rgba(255, 75, 184, " + Math.min(opacity, 0.62).toFixed(3) + ")";
         context.stroke();
       }
     }
@@ -212,7 +212,7 @@
 
       context.beginPath();
       context.arc(node.x, node.y, radius, 0, Math.PI * 2);
-      context.fillStyle = "rgba(255, 138, 196, " + opacity.toFixed(3) + ")";
+      context.fillStyle = "rgba(255, 118, 201, " + opacity.toFixed(3) + ")";
       context.fill();
     }
 
