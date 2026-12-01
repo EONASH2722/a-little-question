@@ -9,11 +9,13 @@
       content="A little question, asked under a quiet moving galaxy."
     />
     <title>A little question</title>
-    <link rel="stylesheet" href="./styles.css?v=smooth-20261201" />
-    <script src="./script.js?v=smooth-20261201d" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=plan-20261201a" />
+    <script src="./api-config.js?v=plan-20261201a" defer></script>
+    <script src="./script.js?v=plan-20261201a" defer></script>
   </head>
   <body>
     <canvas id="galaxy" aria-hidden="true"></canvas>
+    <div class="heart-wave" id="heart-wave" aria-hidden="true" hidden></div>
 
     <main class="experience">
       <section
@@ -54,27 +56,79 @@
         hidden
         inert
       >
-        <article class="glass-card confirmation-card">
-          <p class="eyebrow confirmation-eyebrow">WELL, LOOK AT THAT</p>
-          <h2 class="heading confirmation-heading" id="confirmation-heading" tabindex="-1">
-            Okay. It's a date.
-          </h2>
-          <div class="confirmation-copy">
-            <p class="supporting-copy confirmation-line">Where do you wanna go?</p>
-            <p class="supporting-copy confirmation-line">Just DM me. We'll figure it out.</p>
+        <article class="glass-card confirmation-card wizard-card">
+          <div id="wizard-panel">
+            <div class="wizard-meta">
+              <p class="eyebrow confirmation-eyebrow">WELL, LOOK AT THAT</p>
+              <p class="step-count" id="step-count">STEP 1 OF 3</p>
+            </div>
+            <h2 class="heading confirmation-heading" id="confirmation-heading" tabindex="-1">
+              Okay. It's a date.
+            </h2>
+            <p class="supporting-copy wizard-prompt" id="wizard-prompt">
+              First, tell me where you'd like to go.
+            </p>
+            <form id="plan-form" novalidate>
+              <div class="wizard-step" data-step="1">
+                <label for="place-input">Where do you wanna go?</label>
+                <input
+                  id="place-input"
+                  name="place"
+                  type="text"
+                  maxlength="120"
+                  autocomplete="off"
+                  placeholder="A café, a walk, or somewhere else"
+                  required
+                />
+              </div>
+              <div class="wizard-step" data-step="2" hidden>
+                <label for="date-input">Which day works for you?</label>
+                <input id="date-input" name="date" type="date" required />
+              </div>
+              <div class="wizard-step" data-step="3" hidden>
+                <label for="time-input">What time should we meet?</label>
+                <input id="time-input" name="time" type="time" required />
+              </div>
+              <label class="honey-field" aria-hidden="true">
+                Leave this field empty
+                <input name="website" type="text" tabindex="-1" autocomplete="off" />
+              </label>
+              <p class="form-message" id="form-message" role="alert" aria-live="polite"></p>
+              <a
+                class="fallback-dm"
+                id="fallback-dm"
+                href="https://ig.me/m/girik._.z"
+                target="_blank"
+                rel="noopener noreferrer"
+                hidden
+              >
+                DM me instead ↗
+              </a>
+              <div class="wizard-actions">
+                <button class="button wizard-back" id="back-button" type="button" hidden>BACK</button>
+                <button class="button wizard-next" id="next-button" type="button">NEXT ↗</button>
+                <button class="button wizard-send" id="send-button" type="submit" hidden>SEND MY PLAN 💌</button>
+              </div>
+            </form>
+            <p class="privacy-note">Your place, date, and time will be emailed to me.</p>
           </div>
-          <a
-            class="button instagram-button"
-            href="https://ig.me/m/girik._.z"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            DM me on Instagram ↗
-          </a>
-          <p class="small-note">
-            You can't deny now.<br />
-            It took me 2 hours to build this, so thank you.
-          </p>
+          <div class="sent-state" id="sent-state" hidden>
+            <p class="eyebrow confirmation-eyebrow">IT'S OFFICIAL</p>
+            <h2 class="heading sent-heading" id="sent-heading" tabindex="-1">A BIG YES 💘</h2>
+            <p class="supporting-copy sent-copy">Your plan is in my inbox. I can't wait.</p>
+            <a
+              class="button instagram-button big-yes-button"
+              href="https://ig.me/m/girik._.z"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              SEND ME A BIG YES ON INSTAGRAM 💘 ↗
+            </a>
+            <p class="small-note">
+              You can't deny now.<br />
+              It took me 2 hours to build this, so thank you.
+            </p>
+          </div>
         </article>
       </section>
     </main>
