@@ -68,7 +68,7 @@
       clamp(area * (compact ? 0.00023 : 0.00018), compact ? 76 : 150, compact ? 150 : 360),
     );
     const nodeCount = Math.round(
-      clamp(area * (compact ? 0.000105 : 0.00009), compact ? 42 : 68, compact ? 76 : 210),
+      clamp(area * (compact ? 0.000065 : 0.000045), compact ? 32 : 56, compact ? 62 : 130),
     );
 
     stars = Array.from({ length: starCount }, createStar);
@@ -76,18 +76,47 @@
   }
 
   function resizeCanvas() {
+    const previousWidth = width;
+    const previousHeight = height;
     const bounds = canvas.getBoundingClientRect();
     width = Math.max(1, bounds.width);
     height = Math.max(1, bounds.height);
-    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const compact = Math.min(width, height) < 700;
+    pixelRatio = Math.min(window.devicePixelRatio || 1, compact ? 1.35 : 1.65);
 
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
-    populateParticles();
+    if (stars.length && nodes.length && previousWidth > 0 && previousHeight > 0) {
+      const scaleX = width / previousWidth;
+      const scaleY = height / previousHeight;
+      for (const star of stars) {
+        star.x = clamp(star.x * scaleX, 0, width);
+        star.y = clamp(star.y * scaleY, 0, height);
+      }
+      for (const node of nodes) {
+        node.x = clamp(node.x * scaleX, 0, width);
+        node.y = clamp(node.y * scaleY, 0, height);
+      }
+    } else {
+      populateParticles();
+    }
     keepNoButtonInsideViewport();
     drawFrame(performance.now(), false);
+  }
+
+  function getViewportBounds() {
+    const viewport = window.visualViewport;
+    if (viewport && viewport.scale <= 1.01) {
+      return {
+        left: viewport.offsetLeft,
+        top: viewport.offsetTop,
+        width: viewport.width,
+        height: viewport.height,
+      };
+    }
+    return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   }
 
   function keepNoButtonInsideViewport() {
@@ -95,12 +124,21 @@
     if (!noButton.classList.contains("is-roaming")) return;
 
     const margin = 12;
-    const maxX = Math.max(margin, window.innerWidth - noButton.offsetWidth - margin);
-    const maxY = Math.max(margin, window.innerHeight - noButton.offsetHeight - margin);
-    const currentX = Number.parseFloat(noButton.style.left);
-    const currentY = Number.parseFloat(noButton.style.top);
-    noButton.style.left = clamp(Number.isFinite(currentX) ? currentX : margin, margin, maxX) + "px";
-    noButton.style.top = clamp(Number.isFinite(currentY) ? currentY : margin, margin, maxY) + "px";
+    const viewport = getViewportBounds();
+    const minX = viewport.left + margin;
+    const minY = viewport.top + margin;
+    const maxX = Math.max(minX, viewport.left + viewport.width - noButton.offsetWidth - margin);
+    const maxY = Math.max(minY, viewport.top + viewport.height - noButton.offsetHeight - margin);
+    const currentX = Number.parseFloat(noButton.style.getPropertyValue("--roam-x"));
+    const currentY = Number.parseFloat(noButton.style.getPropertyValue("--roam-y"));
+    noButton.style.setProperty(
+      "--roam-x",
+      clamp(Number.isFinite(currentX) ? currentX : minX, minX, maxX) + "px",
+    );
+    noButton.style.setProperty(
+      "--roam-y",
+      clamp(Number.isFinite(currentY) ? currentY : minY, minY, maxY) + "px",
+    );
 
     const noRect = noButton.getBoundingClientRect();
     const yesRect = yesButton.getBoundingClientRect();
@@ -172,10 +210,9 @@
     const compact = Math.min(width, height) < 700;
     const connectionDistance = compact ? 112 : 156;
     const pointerDistance = compact ? 112 : 158;
+    const edges = [];
 
-    context.lineWidth = 0.72;
-    context.shadowColor = "rgba(255, 61, 174, 0.95)";
-    context.shadowBlur = 12;
+    context.lineCap = "round";
     for (let i = 0; i < nodes.length; i += 1) {
       const first = nodes[i];
       for (let j = i + 1; j < nodes.length; j += 1) {
@@ -193,11 +230,31 @@
           opacity += Math.max(0, 1 - cursorDistance / pointerDistance) * 0.2;
         }
 
+        edges.push({ first, second, opacity });
+      }
+    }
+
+    if (edges.length) {
+      context.beginPath();
+      for (const edge of edges) {
+        context.moveTo(edge.first.x, edge.first.y);
+        context.lineTo(edge.second.x, edge.second.y);
+      }
+      context.lineWidth = compact ? 2.3 : 2.5;
+      context.strokeStyle = "rgba(255, 61, 174, 0.18)";
+      context.shadowColor = "rgba(255, 61, 174, 0.72)";
+      context.shadowBlur = 6;
+      context.stroke();
+      context.shadowBlur = 0;
+      context.shadowColor = "transparent";
+
+      context.lineWidth = compact ? 0.95 : 0.85;
+      for (const edge of edges) {
         context.beginPath();
-        context.moveTo(first.x, first.y);
-        context.lineTo(second.x, second.y);
+        context.moveTo(edge.first.x, edge.first.y);
+        context.lineTo(edge.second.x, edge.second.y);
         context.strokeStyle =
-          "rgba(255, 75, 184, " + Math.min(opacity, 0.62).toFixed(3) + ")";
+          "rgba(255, 75, 184, " + Math.min(edge.opacity, 0.62).toFixed(3) + ")";
         context.stroke();
       }
     }
@@ -216,8 +273,6 @@
       context.fill();
     }
 
-    context.shadowBlur = 0;
-    context.shadowColor = "transparent";
   }
 
   function drawFrame(time, shouldMove) {
@@ -274,6 +329,12 @@
   if (context) {
     window.addEventListener("resize", resizeCanvas, { passive: true });
     window.addEventListener("orientationchange", resizeCanvas, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", resizeCanvas, { passive: true });
+      window.visualViewport.addEventListener("scroll", keepNoButtonInsideViewport, {
+        passive: true,
+      });
+    }
 
     window.addEventListener(
       "pointermove",
@@ -284,8 +345,8 @@
         if (
           event.pointerType === "mouse" &&
           !successStarted &&
-          performance.now() - lastEvadeTime > 180 &&
-          pointNearNoButton(event.clientX, event.clientY, 94)
+          performance.now() - lastEvadeTime > 560 &&
+          pointNearNoButton(event.clientX, event.clientY, 88)
         ) {
           relocateNoButton();
         }
@@ -379,28 +440,32 @@
     const firstEscape = !noButton.classList.contains("is-roaming");
     if (firstEscape) {
       const startingRect = noButton.getBoundingClientRect();
+      noButton.style.transition = "none";
       document.body.appendChild(noButton);
+      noButton.style.setProperty("--roam-x", startingRect.left + "px");
+      noButton.style.setProperty("--roam-y", startingRect.top + "px");
       noButton.classList.add("is-roaming");
-      noButton.style.left = startingRect.left + "px";
-      noButton.style.top = startingRect.top + "px";
+      noButton.getBoundingClientRect();
+      noButton.style.removeProperty("transition");
     }
 
     const buttonWidth = noButton.offsetWidth;
     const buttonHeight = noButton.offsetHeight;
     const margin = 12;
-    const minX = margin;
-    const minY = margin;
-    const maxX = Math.max(minX, window.innerWidth - buttonWidth - margin);
-    const maxY = Math.max(minY, window.innerHeight - buttonHeight - margin);
+    const viewport = getViewportBounds();
+    const minX = viewport.left + margin;
+    const minY = viewport.top + margin;
+    const maxX = Math.max(minX, viewport.left + viewport.width - buttonWidth - margin);
+    const maxY = Math.max(minY, viewport.top + viewport.height - buttonHeight - margin);
     const oldRect = noButton.getBoundingClientRect();
     const cardRect = questionScreen.querySelector(".glass-card").getBoundingClientRect();
     const yesRect = buttonCenter(yesButton);
     const safeGap = 18;
     const cursorActive = pointer.active;
-    const cursorDistance = Math.max(135, Math.min(220, window.innerWidth * 0.24));
-    const minTravel = Math.max(92, Math.min(250, window.innerWidth * 0.18));
+    const cursorDistance = Math.max(112, Math.min(176, viewport.width * 0.36));
+    const minTravel = Math.max(72, Math.min(180, viewport.width * 0.22));
     const candidates = [];
-    const attempts = 240;
+    const attempts = 144;
 
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const x = randomBetween(minX, maxX);
@@ -428,21 +493,22 @@
         (!firstEscape || outsideCard)
       ) {
         candidates.push({ x, y });
+        if (candidates.length >= 8) break;
       }
     }
 
     if (candidates.length) {
       const next = candidates[Math.floor(Math.random() * candidates.length)];
-      noButton.style.left = next.x.toFixed(1) + "px";
-      noButton.style.top = next.y.toFixed(1) + "px";
+      noButton.style.setProperty("--roam-x", next.x.toFixed(1) + "px");
+      noButton.style.setProperty("--roam-y", next.y.toFixed(1) + "px");
     } else {
       const fallbackPoints = [
         { x: minX, y: minY },
         { x: maxX, y: minY },
         { x: minX, y: maxY },
         { x: maxX, y: maxY },
-        { x: clamp(window.innerWidth / 2 - buttonWidth / 2, minX, maxX), y: minY },
-        { x: clamp(window.innerWidth / 2 - buttonWidth / 2, minX, maxX), y: maxY },
+        { x: clamp(viewport.left + viewport.width / 2 - buttonWidth / 2, minX, maxX), y: minY },
+        { x: clamp(viewport.left + viewport.width / 2 - buttonWidth / 2, minX, maxX), y: maxY },
       ];
       const safePoint = fallbackPoints
         .filter((point) => {
@@ -464,8 +530,8 @@
           return secondDistance - firstDistance;
         })[0];
       if (safePoint) {
-        noButton.style.left = safePoint.x + "px";
-        noButton.style.top = safePoint.y + "px";
+        noButton.style.setProperty("--roam-x", safePoint.x + "px");
+        noButton.style.setProperty("--roam-y", safePoint.y + "px");
       }
     }
 
@@ -487,14 +553,23 @@
       !questionScreen.hidden &&
       pointer.type === "mouse" &&
       pointer.active &&
-      performance.now() - lastEvadeTime > 420 &&
-      pointNearNoButton(pointer.x, pointer.y, 96)
+      performance.now() - lastEvadeTime > 640 &&
+      pointNearNoButton(pointer.x, pointer.y, 88)
     ) {
       relocateNoButton();
     }
   }, 140);
 
   function registerTouchAttempt(event) {
+    const contact = event.changedTouches?.[0] || event.touches?.[0];
+    const clientX = Number.isFinite(event.clientX) ? event.clientX : contact?.clientX;
+    const clientY = Number.isFinite(event.clientY) ? event.clientY : contact?.clientY;
+    if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      pointer.x = clientX;
+      pointer.y = clientY;
+      pointer.type = event.pointerType || "touch";
+      pointer.active = true;
+    }
     if (event.cancelable) event.preventDefault();
     event.stopPropagation();
     if (touchAttemptLocked || successStarted) return;
@@ -559,3 +634,4 @@
 
   yesButton.addEventListener("click", acceptInvitation);
 })();
+
