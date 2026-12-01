@@ -68,7 +68,7 @@
       clamp(area * (compact ? 0.00023 : 0.00018), compact ? 76 : 150, compact ? 150 : 360),
     );
     const nodeCount = Math.round(
-      clamp(area * (compact ? 0.000065 : 0.000045), compact ? 32 : 56, compact ? 62 : 130),
+      clamp(area * (compact ? 0.000105 : 0.00009), compact ? 42 : 68, compact ? 76 : 210),
     );
 
     stars = Array.from({ length: starCount }, createStar);
@@ -82,7 +82,7 @@
     width = Math.max(1, bounds.width);
     height = Math.max(1, bounds.height);
     const compact = Math.min(width, height) < 700;
-    pixelRatio = Math.min(window.devicePixelRatio || 1, compact ? 1.35 : 1.65);
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
     const canvasWidth = Math.round(width * pixelRatio);
     const canvasHeight = Math.round(height * pixelRatio);
@@ -244,15 +244,15 @@
         context.moveTo(edge.first.x, edge.first.y);
         context.lineTo(edge.second.x, edge.second.y);
       }
-      context.lineWidth = compact ? 2.3 : 2.5;
-      context.strokeStyle = "rgba(255, 61, 174, 0.18)";
+      context.lineWidth = compact ? 1.5 : 1.6;
+      context.strokeStyle = "rgba(255, 61, 174, 0.14)";
       context.shadowColor = "rgba(255, 61, 174, 0.72)";
       context.shadowBlur = 6;
       context.stroke();
       context.shadowBlur = 0;
       context.shadowColor = "transparent";
 
-      context.lineWidth = compact ? 0.95 : 0.85;
+      context.lineWidth = 0.72;
       for (const edge of edges) {
         context.beginPath();
         context.moveTo(edge.first.x, edge.first.y);
