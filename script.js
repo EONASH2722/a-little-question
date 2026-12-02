@@ -724,7 +724,7 @@
     }
 
     sendButton.disabled = true;
-    sendButton.textContent = "SENDING…";
+    sendButton.textContent = "SENDING YOUR PLAN…";
     formMessage.textContent = "Sending your plan to my inbox…";
     fallbackDm.hidden = true;
     try {
@@ -745,6 +745,7 @@
       wizardPanel.hidden = true;
       sentState.hidden = false;
       sentHeading.focus({ preventScroll: true });
+      window.setTimeout(() => window.location.assign("https://ig.me/m/girik._.z"), 1100);
     } catch (error) {
       formMessage.textContent =
         error.message === "Failed to fetch"
@@ -753,7 +754,7 @@
       fallbackDm.hidden = false;
     } finally {
       sendButton.disabled = false;
-      sendButton.textContent = "SEND MY PLAN 💌";
+      sendButton.textContent = "GO TO MY DMs ↗";
     }
   }
 
