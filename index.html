@@ -11,7 +11,7 @@
     <title>A little question</title>
     <link rel="stylesheet" href="./styles.css?v=plan-20261201a" />
     <script src="./api-config.js?v=plan-20261201a" defer></script>
-    <script src="./script.js?v=plan-20261201a" defer></script>
+    <script src="./script.js?v=plan-20261202a" defer></script>
   </head>
   <body>
     <canvas id="galaxy" aria-hidden="true"></canvas>
@@ -107,7 +107,7 @@
               <div class="wizard-actions">
                 <button class="button wizard-back" id="back-button" type="button" hidden>BACK</button>
                 <button class="button wizard-next" id="next-button" type="button">NEXT ↗</button>
-                <button class="button wizard-send" id="send-button" type="submit" hidden>SEND MY PLAN 💌</button>
+                <button class="button wizard-send" id="send-button" type="submit" hidden>GO TO MY DMs ↗</button>
               </div>
             </form>
             <p class="privacy-note">Your place, date, and time will be emailed to me.</p>
@@ -115,14 +115,14 @@
           <div class="sent-state" id="sent-state" hidden>
             <p class="eyebrow confirmation-eyebrow">IT'S OFFICIAL</p>
             <h2 class="heading sent-heading" id="sent-heading" tabindex="-1">A BIG YES 💘</h2>
-            <p class="supporting-copy sent-copy">Your plan is in my inbox. I can't wait.</p>
+            <p class="supporting-copy sent-copy" aria-live="polite">Your plan is in my inbox. Opening my DMs…</p>
             <a
               class="button instagram-button big-yes-button"
               href="https://ig.me/m/girik._.z"
               target="_blank"
               rel="noopener noreferrer"
             >
-              SEND ME A BIG YES ON INSTAGRAM 💘 ↗
+              OPEN MY DMs ↗
             </a>
             <p class="small-note">
               You can't deny now.<br />
